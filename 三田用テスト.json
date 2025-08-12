@@ -1,0 +1,210 @@
+{
+  "name": "三田用テスト",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "\n\nconst themes = [\n  {\n    theme: \"RAGの論文取得\",\n    searchQuery: \"arXiv【https://arxiv.org/】を検索して、arXivの情報のみからRAG関連の論文を取得して。\",\n  },\n  {\n    theme: \"AIエージェントの論文取得\",\n    searchQuery: \"arXiv【https://arxiv.org/】を検索して、arXivの情報のみからAIエージェント関連の論文を取得して。\",\n  },\n  \n];\n\n// 単一のオブジェクトとして配列を返す\nreturn [{ themes }];"
+      },
+      "id": "77adeb2f-5d49-4f8a-9ca0-a5f996419537",
+      "name": "テーマ設定",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        -416,
+        -64
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "themes",
+        "options": {}
+      },
+      "id": "4f4af5d4-c708-4888-b1dc-ce0a7e93122e",
+      "name": "テーマ分割",
+      "type": "n8n-nodes-base.splitOut",
+      "position": [
+        -224,
+        -64
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "query": "={{ $json.searchQuery }}",
+        "options": {
+          "search_depth": "advanced",
+          "max_results": 10,
+          "time_range": "day",
+          "include_raw_content": true,
+          "include_domains": [
+            "https://arxiv.org"
+          ]
+        }
+      },
+      "type": "@tavily/n8n-nodes-tavily.tavily",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        -64
+      ],
+      "id": "b4516e70-4bd1-48ec-b55f-716405dfd8d5",
+      "name": "情報の検索",
+      "credentials": {
+        "tavilyApi": {
+          "id": "a1FFs0LfTNBzaqkI",
+          "name": "Tavily account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=あなたは日本語のニュースレター作成の専門家です。\n\n【テーマ】{{ $('テーマ分割').item.json.theme }}\n\n【記事一覧】\n{{ ($json.results || $json || []).map((article, index) => {\n  const title = article.title || article.name || 'タイトル不明';\n  const url = article.url || article.link || '#';\n  const content = article.content || article.shortContent || article.description || article.snippet || '内容不明';\n  return (index + 1) + '. タイトル: ' + title + '\\nURL: ' + url + '\\n概要: ' + content;\n}).join('\\n\\n') }}\n\n【指示】\n上記の記事を元に、読者が元記事を読みたくなるような魅力的なニュースレターを作成してください。\n\n【重要な要件】\n1. 必ず実際のURLをそのまま使用してください（example.comなどに変更しないでください）\n2. 各記事について簡潔で魅力的な要約を作成してください\n3. すべての記事を含めてください（省略しないでください）\n4. 記事が見つからない場合は、その旨を明記してください\n\n【出力フォーマット】\n各記事について以下の形式で出力してください：\n\n{{ $('テーマ分割').item.json.theme }}の記事\n\n## 記事タイトル\n\n[魅力的な要約文（100-150文字程度）]\n\nURL: [実際のURL]\n---\n\n※URLは絶対に変更せず、提供されたものをそのまま使用してください。\n※フォーマットの情報以外【あなたの話し言葉】など余分な情報は含めないでください。",
+        "batching": {}
+      },
+      "id": "312b359a-7761-4bea-9a69-39f44d6c60d0",
+      "name": "ニュースレター生成",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        224,
+        -64
+      ],
+      "typeVersion": 1.7
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        224,
+        112
+      ],
+      "id": "ee3e660e-498f-4fad-8b53-0942462008f2",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "TvXuh4tjiJPMvL30",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "474b657b-5d2f-44bd-ab36-c572f7e65b27",
+      "name": "毎日午前7時に実行",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        -592,
+        -64
+      ],
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "text",
+        "options": {
+          "fileName": "={{ $('テーマ分割').item.json.theme }}_News_{{ $now.format('yyyy-MM-dd_HH-mm') }}.md"
+        }
+      },
+      "id": "10a3446e-9a7b-4c74-95ff-523cae58f388",
+      "name": "Convert to Markdown",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        560,
+        -64
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "テーマ設定": {
+      "main": [
+        [
+          {
+            "node": "テーマ分割",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "テーマ分割": {
+      "main": [
+        [
+          {
+            "node": "情報の検索",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "情報の検索": {
+      "main": [
+        [
+          {
+            "node": "ニュースレター生成",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ニュースレター生成": {
+      "main": [
+        [
+          {
+            "node": "Convert to Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "ニュースレター生成",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "毎日午前7時に実行": {
+      "main": [
+        [
+          {
+            "node": "テーマ設定",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3e8eda31-18c2-415b-82f4-f89b0102be62",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "84faca3fef460165500f1a52367320bba06c0b4fef8e9b11c2fd371060374018"
+  },
+  "id": "KD216qq3FxAvF4o7",
+  "tags": []
+}
